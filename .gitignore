@@ -1,0 +1,8 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.session_tmps
+output
+*.log
+.DS_Store
