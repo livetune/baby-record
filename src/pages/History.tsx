@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, fmtDateLabel, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, fmtDateLabel, fmtSleepHours, startOfDay, summarize } from '../utils'
 
 const RANGE_DAYS = 7
 
@@ -64,6 +64,7 @@ export default function History() {
                 <span className="card-sub">
                   🍼{s.feedMl}ml/{s.feedCount}次 · 💧{s.pee} · 💩{s.poop}
                   {s.medicine ? ` · 💊${s.medicine}` : ''}
+                  {s.sleepMin ? ` · 😴${fmtSleepHours(s.sleepMin)}h` : ''}
                 </span>
               </div>
               <RecordList records={list} onSelect={editor.edit} />

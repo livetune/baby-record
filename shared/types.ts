@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const RECORD_TYPES = ['feed', 'diaper', 'medicine'] as const
+export const RECORD_TYPES = ['feed', 'diaper', 'medicine', 'sleep'] as const
 export type RecordType = (typeof RECORD_TYPES)[number]
 
 export const feedDataSchema = z.object({
@@ -20,6 +20,10 @@ export const medicineDataSchema = z.object({
   unit: z.string().trim().max(10).optional(),
 })
 
+export const sleepDataSchema = z.object({
+  end_at: z.number().int().positive(),
+})
+
 const base = {
   occurred_at: z.number().int().positive(),
   note: z.string().max(500).optional().nullable(),
@@ -30,6 +34,7 @@ export const recordInputSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('feed'), data: feedDataSchema, ...base }),
   z.object({ type: z.literal('diaper'), data: diaperDataSchema, ...base }),
   z.object({ type: z.literal('medicine'), data: medicineDataSchema, ...base }),
+  z.object({ type: z.literal('sleep'), data: sleepDataSchema, ...base }),
 ])
 
 export const medicineInputSchema = z.object({
@@ -46,6 +51,7 @@ export const settingsSchema = z.object({
 export type FeedData = z.infer<typeof feedDataSchema>
 export type DiaperData = z.infer<typeof diaperDataSchema>
 export type MedicineData = z.infer<typeof medicineDataSchema>
+export type SleepData = z.infer<typeof sleepDataSchema>
 export type RecordInput = z.infer<typeof recordInputSchema>
 export type MedicineInput = z.infer<typeof medicineInputSchema>
 export type Settings = z.infer<typeof settingsSchema>

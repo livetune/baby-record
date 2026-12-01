@@ -80,7 +80,7 @@ export default function AiInput() {
     }
   }
 
-  const summary = (['feed', 'diaper', 'medicine'] as const)
+  const summary = (['feed', 'diaper', 'medicine', 'sleep'] as const)
     .map((t) => {
       const n = drafts.filter((d) => d.type === t).length
       return n ? `${TYPE_META[t].label}${n}` : ''

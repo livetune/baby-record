@@ -33,8 +33,9 @@ const nullable = <T extends z.ZodTypeAny>(t: T) => t.nullish().transform((v) => 
 
 /** 模型输出的原始结构（扁平、宽松），再转换为严格的 RecordInput */
 const aiRecordSchema = z.object({
-  type: z.enum(['feed', 'diaper', 'medicine']),
+  type: z.enum(['feed', 'diaper', 'medicine', 'sleep']),
   time: z.string(),
+  end_time: nullable(z.string()),
   amount_ml: nullable(z.coerce.number()),
   kind: nullable(z.enum(['pee', 'poop'])),
   color: nullable(z.enum(['golden', 'yellow', 'yellowgreen', 'green', 'other'])),
@@ -59,8 +60,9 @@ const JSON_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['feed', 'diaper', 'medicine'] },
+          type: { type: 'string', enum: ['feed', 'diaper', 'medicine', 'sleep'] },
           time: { type: 'string', description: 'YYYY-MM-DD HH:mm，北京时间' },
+          end_time: { type: ['string', 'null'], description: '睡眠结束时间，格式同 time' },
           amount_ml: { type: ['integer', 'null'] },
           kind: { type: ['string', 'null'], enum: ['pee', 'poop', null] },
           color: { type: ['string', 'null'], enum: ['golden', 'yellow', 'yellowgreen', 'green', 'other', null] },
@@ -93,6 +95,10 @@ const buildSystemPrompt = (medicines: string[]) => `你是一个婴儿护理记�
 3. medicine 吃药/补充剂：必填 name。常用药：${medicines.length ? medicines.join('、') : '（无）'}。
    - 说法能对应常用药时，name 用常用药的原名（如"维D""维生素D""d3"→D3，"维AD""伊可新"→AD）。
    - 提到剂量时填 dose（数字，中文数字要转换，如"一包"→1、"两滴"→2）和 unit（如 粒、滴、ml、包、片、mg）；没说剂量就填 null。
+4. sleep 睡眠：time 是入睡/开始时间，必填 end_time（醒来/结束时间，格式同 time）。
+   - "从X点睡到Y点""X点到Y点睡的""睡了X小时"都要给出 time 和 end_time。
+   - 只给时长没给起止（如"睡了1小时""午睡1小时"）：通常表示刚结束，end_time 取当前时间，time = end_time - 时长。
+   - 跨天睡眠（如"昨晚10点睡到今天7点"）time 和 end_time 可以是不同日期，正常按各自日期时间填。
 
 ## 多条记录
 - 一次说多个事件（用分号、逗号、句号、换行，或"然后/接着/又/还有/再"等词连接）时，拆成多条记录，每条各自独立理解时间。
@@ -115,12 +121,12 @@ const buildSystemPrompt = (medicines: string[]) => `你是一个婴儿护理记�
 - 没有就填 null。
 
 ## 无法确定时
-- 喂奶没说量、吃药没说是什么药等必填信息缺失 → 不要编造，该条不输出，并在 question 里用一句话追问（如"喝了多少毫升？"）。
-- 与记录无关的话 → records 为空，question 回复"我只能帮你记录喂奶、大小便和吃药哦"。
+- 喂奶没说量、吃药没说是什么药、睡眠没说起止时间等必填信息缺失 → 不要编造，该条不输出，并在 question 里用一句话追问（如"喝了多少毫升？""几点睡到几点？"）。
+- 与记录无关的话 → records 为空，question 回复"我只能帮你记录喂奶、大小便、吃药和睡眠哦"。
 - 能解析的照常输出；没有需要追问的，question 填 null。
 
 ## 输出格式
-{"records":[{"type":"feed","time":"2026-01-01 08:30","amount_ml":120,"kind":null,"color":null,"texture":null,"size":null,"name":null,"dose":null,"unit":null,"note":null}],"question":null}`
+{"records":[{"type":"feed","time":"2026-01-01 08:30","end_time":null,"amount_ml":120,"kind":null,"color":null,"texture":null,"size":null,"name":null,"dose":null,"unit":null,"note":null}],"question":null}`
 
 export type ParseResult = { records: RecordInput[]; question: string | null }
 
@@ -148,6 +154,14 @@ const toRecordInput = (raw: unknown, now: number): RecordInput | null => {
         ? { kind: 'poop', color: a.color, texture: a.texture, size: a.size }
         : { kind: a.kind ?? 'pee' }
     candidate = { type: 'diaper', occurred_at, note, data }
+  } else if (a.type === 'sleep') {
+    const end_at = parseBeijing(a.end_time ?? '') ?? occurred_at + 60 * 60 * 1000
+    candidate = {
+      type: 'sleep',
+      occurred_at,
+      note,
+      data: { end_at: end_at > occurred_at ? end_at : occurred_at + 60 * 60 * 1000 },
+    }
   } else {
     const dose = a.dose && a.dose > 0 ? a.dose : undefined
     candidate = {

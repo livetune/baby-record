@@ -65,9 +65,10 @@ export const TYPE_META: Record<RecordType, { label: string; icon: string; color:
   feed: { label: '喂奶', icon: '🍼', color: '#ff8fab' },
   diaper: { label: '大小便', icon: '💩', color: '#f4a259' },
   medicine: { label: '吃药', icon: '💊', color: '#5aa9e6' },
+  sleep: { label: '睡眠', icon: '😴', color: '#9b8afb' },
 }
 
-export const RECORD_ORDER: RecordType[] = ['feed', 'diaper', 'medicine']
+export const RECORD_ORDER: RecordType[] = ['feed', 'diaper', 'medicine', 'sleep']
 
 export const DIAPER_KIND = { pee: '小便', poop: '大便' } as const
 export const DIAPER_COLOR = {
@@ -86,6 +87,22 @@ export const DIAPER_COLOR_HEX: Partial<Record<keyof typeof DIAPER_COLOR, string>
 export const DIAPER_TEXTURE = { watery: '稀水', paste: '糊状', formed: '成形', hard: '干硬' } as const
 export const DIAPER_SIZE = { small: '少', medium: '中', large: '多' } as const
 
+/** 分钟 → "X小时Y分" / "X分钟" */
+export const fmtDuration = (min: number) => {
+  min = Math.round(min)
+  if (min < 60) return `${min}分钟`
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return m ? `${h}小时${m}分` : `${h}小时`
+}
+
+/** 分钟 → 紧凑小时数值（如 "12.5" / "8"），用于首页/汇总显示 */
+export const fmtSleepHours = (min: number) => {
+  const h = Math.round(min) / 60
+  const rounded = Math.round(h * 10) / 10
+  return rounded % 1 === 0 ? rounded.toFixed(0) : rounded.toFixed(1)
+}
+
 export const describe = (r: RecordInput): string => {
   switch (r.type) {
     case 'feed':
@@ -102,13 +119,17 @@ export const describe = (r: RecordInput): string => {
     }
     case 'medicine':
       return [r.data.name, r.data.dose ? `${r.data.dose}${r.data.unit || ''}` : ''].filter(Boolean).join(' ')
+    case 'sleep': {
+      const min = Math.max(0, Math.round((r.data.end_at - r.occurred_at) / 60000))
+      return `${fmtTime(r.occurred_at)} - ${fmtTime(r.data.end_at)}（${fmtDuration(min)}）`
+    }
   }
 }
 
-export type DaySummary = { feedMl: number; feedCount: number; pee: number; poop: number; medicine: number }
+export type DaySummary = { feedMl: number; feedCount: number; pee: number; poop: number; medicine: number; sleepMin: number }
 
 export const summarize = (records: BabyRecord[]): DaySummary => {
-  const s: DaySummary = { feedMl: 0, feedCount: 0, pee: 0, poop: 0, medicine: 0 }
+  const s: DaySummary = { feedMl: 0, feedCount: 0, pee: 0, poop: 0, medicine: 0, sleepMin: 0 }
   for (const r of records) {
     if (r.type === 'feed') {
       s.feedMl += r.data.amount_ml
@@ -116,7 +137,11 @@ export const summarize = (records: BabyRecord[]): DaySummary => {
     } else if (r.type === 'diaper') {
       if (r.data.kind === 'pee') s.pee++
       else s.poop++
-    } else s.medicine++
+    } else if (r.type === 'medicine') {
+      s.medicine++
+    } else {
+      s.sleepMin += Math.max(0, Math.round((r.data.end_at - r.occurred_at) / 60000))
+    }
   }
   return s
 }

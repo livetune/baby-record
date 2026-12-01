@@ -5,7 +5,7 @@ import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import AiInput from '../components/AiInput'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, describe, fmtAge, fmtAgo, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, describe, fmtAge, fmtAgo, fmtSleepHours, startOfDay, summarize } from '../utils'
 
 export default function Home() {
   const { version, toast } = useApp()
@@ -61,6 +61,10 @@ export default function Home() {
           <div>
             <b>{sum.poop}</b>
             <span>大便</span>
+          </div>
+          <div>
+            <b>{sum.sleepMin ? fmtSleepHours(sum.sleepMin) : 0}</b>
+            <span>睡眠 h</span>
           </div>
         </div>
       </header>

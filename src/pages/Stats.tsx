@@ -6,17 +6,19 @@ import { DAY, startOfDay, summarize, type DaySummary } from '../utils'
 
 const RANGES = [7, 14, 30]
 
-type Metric = { key: keyof DaySummary; label: string; unit: string; color: string }
+type Metric = { key: keyof DaySummary; label: string; unit: string; color: string; scale?: number }
 
 const METRICS: Metric[] = [
   { key: 'feedMl', label: '每日奶量', unit: 'ml', color: '#ff8fab' },
   { key: 'feedCount', label: '喂奶次数', unit: '次', color: '#ffb3c6' },
   { key: 'pee', label: '小便次数', unit: '次', color: '#5aa9e6' },
   { key: 'poop', label: '大便次数', unit: '次', color: '#f4a259' },
+  { key: 'sleepMin', label: '睡眠时长', unit: '小时', color: '#9b8afb', scale: 60 },
 ]
 
 function BarChart({ data, metric }: { data: { day: number; s: DaySummary }[]; metric: Metric }) {
-  const values = data.map((d) => d.s[metric.key])
+  const scale = metric.scale ?? 1
+  const values = data.map((d) => d.s[metric.key] / scale)
   const max = Math.max(1, ...values)
   const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
   const showEvery = data.length > 14 ? 5 : data.length > 7 ? 2 : 1
@@ -25,16 +27,16 @@ function BarChart({ data, metric }: { data: { day: number; s: DaySummary }[]; me
       <div className="card-title">
         <span>{metric.label}</span>
         <span className="card-sub">
-          日均 {avg.toFixed(metric.key === 'feedMl' ? 0 : 1)} {metric.unit}
+          日均 {avg.toFixed(metric.scale ? 1 : metric.key === 'feedMl' ? 0 : 1)} {metric.unit}
         </span>
       </div>
       <div className="bars">
         {data.map((d, i) => {
-          const v = d.s[metric.key]
+          const v = d.s[metric.key] / scale
           const date = new Date(d.day)
           return (
             <div className="bar-col" key={d.day}>
-              <span className="bar-value">{v || ''}</span>
+              <span className="bar-value">{v ? (metric.scale ? v.toFixed(1) : Math.round(v)) : ''}</span>
               <div className="bar" style={{ height: `${(v / max) * 100}%`, background: metric.color }} />
               <span className="bar-label">
                 {(data.length - 1 - i) % showEvery === 0 ? `${date.getMonth() + 1}/${date.getDate()}` : ''}

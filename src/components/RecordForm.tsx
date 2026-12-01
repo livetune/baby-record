@@ -50,6 +50,10 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
   const [medName, setMedName] = useState((init?.name as string) ?? '')
   const [dose, setDose] = useState(init?.dose !== undefined ? String(init.dose) : '')
   const [unit, setUnit] = useState((init?.unit as string) ?? 'ml')
+  // sleep
+  const [endAt, setEndAt] = useState(
+    toLocalInput((init?.end_at as number) ?? (source?.occurred_at ?? Date.now()) + 60 * 60 * 1000),
+  )
 
   useEffect(() => {
     if (type !== 'medicine') return
@@ -83,6 +87,12 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
       const data: DiaperData = { kind }
       if (kind !== 'pee') Object.assign(data, { color, texture, size })
       return { type, data, ...base }
+    }
+    if (type === 'sleep') {
+      const end_at = fromLocalInput(endAt)
+      if (!end_at || isNaN(end_at)) return '请选择结束时间'
+      if (end_at <= occurred_at) return '结束时间需晚于开始时间'
+      return { type, data: { end_at }, ...base }
     }
     if (!medName.trim()) return '请填写药名'
     const d = dose ? Number(dose) : undefined
@@ -233,7 +243,7 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
       )}
 
       <div className="field">
-        <label>时间</label>
+        <label>{type === 'sleep' ? '开始时间' : '时间'}</label>
         <div className="row">
           <input className="input" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} />
           <button type="button" className="btn-ghost" onClick={() => setTime(toLocalInput(Date.now()))}>
@@ -241,6 +251,18 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
           </button>
         </div>
       </div>
+
+      {type === 'sleep' && (
+        <div className="field">
+          <label>结束时间</label>
+          <div className="row">
+            <input className="input" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+            <button type="button" className="btn-ghost" onClick={() => setEndAt(toLocalInput(Date.now()))}>
+              现在
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="field">
         <label>备注</label>
