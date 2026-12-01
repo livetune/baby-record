@@ -36,6 +36,7 @@ const aiRecordSchema = z.object({
   type: z.enum(['feed', 'diaper', 'medicine', 'sleep']),
   time: z.string(),
   end_time: nullable(z.string()),
+  status: nullable(z.enum(['asleep', 'awake'])),
   amount_ml: nullable(z.coerce.number()),
   kind: nullable(z.enum(['pee', 'poop'])),
   color: nullable(z.enum(['golden', 'yellow', 'yellowgreen', 'green', 'other'])),
@@ -63,6 +64,7 @@ const JSON_SCHEMA = {
           type: { type: 'string', enum: ['feed', 'diaper', 'medicine', 'sleep'] },
           time: { type: 'string', description: 'YYYY-MM-DD HH:mm，北京时间' },
           end_time: { type: ['string', 'null'], description: '睡眠结束时间，格式同 time' },
+          status: { type: ['string', 'null'], enum: ['asleep', 'awake', null], description: '睡眠状态：asleep=入睡/睡着，awake=醒来/睡醒' },
           amount_ml: { type: ['integer', 'null'] },
           kind: { type: ['string', 'null'], enum: ['pee', 'poop', null] },
           color: { type: ['string', 'null'], enum: ['golden', 'yellow', 'yellowgreen', 'green', 'other', null] },
@@ -95,9 +97,12 @@ const buildSystemPrompt = (medicines: string[]) => `你是一个婴儿护理记�
 3. medicine 吃药/补充剂：必填 name。常用药：${medicines.length ? medicines.join('、') : '（无）'}。
    - 说法能对应常用药时，name 用常用药的原名（如"维D""维生素D""d3"→D3，"维AD""伊可新"→AD）。
    - 提到剂量时填 dose（数字，中文数字要转换，如"一包"→1、"两滴"→2）和 unit（如 粒、滴、ml、包、片、mg）；没说剂量就填 null。
-4. sleep 睡眠：time 是入睡/开始时间，必填 end_time（醒来/结束时间，格式同 time）。
-   - "从X点睡到Y点""X点到Y点睡的""睡了X小时"都要给出 time 和 end_time。
-   - 只给时长没给起止（如"睡了1小时""午睡1小时"）：通常表示刚结束，end_time 取当前时间，time = end_time - 时长。
+4. sleep 睡眠：status 区分事件，asleep=入睡/睡着，awake=醒来/睡醒。
+   - 只说"醒了/睡醒了/宝宝醒了" → status=awake，time=醒来时间，end_time=null。
+   - 只说"睡了/睡着了/宝宝睡了" → status=asleep，time=入睡时间，end_time=null。
+   - 完整时段（给了起止或时长）：
+     - "从X点睡到Y点""X点到Y点睡的" → status=asleep，time=X（入睡），end_time=Y（醒来）。
+     - 只给时长没给起止（如"睡了1小时""午睡1小时"）：通常表示刚结束，status=asleep，end_time=当前时间，time=end_time-时长。
    - 跨天睡眠（如"昨晚10点睡到今天7点"）time 和 end_time 可以是不同日期，正常按各自日期时间填。
 
 ## 多条记录
@@ -121,7 +126,7 @@ const buildSystemPrompt = (medicines: string[]) => `你是一个婴儿护理记�
 - 没有就填 null。
 
 ## 无法确定时
-- 喂奶没说量、吃药没说是什么药、睡眠没说起止时间等必填信息缺失 → 不要编造，该条不输出，并在 question 里用一句话追问（如"喝了多少毫升？""几点睡到几点？"）。
+- 喂奶没说量、吃药没说是什么药等必填信息缺失 → 不要编造，该条不输出，并在 question 里用一句话追问（如"喝了多少毫升？""吃了什么药？"）。
 - 与记录无关的话 → records 为空，question 回复"我只能帮你记录喂奶、大小便、吃药和睡眠哦"。
 - 能解析的照常输出；没有需要追问的，question 填 null。
 
@@ -155,12 +160,16 @@ const toRecordInput = (raw: unknown, now: number): RecordInput | null => {
         : { kind: a.kind ?? 'pee' }
     candidate = { type: 'diaper', occurred_at, note, data }
   } else if (a.type === 'sleep') {
-    const end_at = parseBeijing(a.end_time ?? '') ?? occurred_at + 60 * 60 * 1000
-    candidate = {
-      type: 'sleep',
-      occurred_at,
-      note,
-      data: { end_at: end_at > occurred_at ? end_at : occurred_at + 60 * 60 * 1000 },
+    if (a.status === 'awake') {
+      candidate = { type: 'sleep', occurred_at, note, data: { kind: 'awake' } }
+    } else {
+      const end_at = parseBeijing(a.end_time ?? '') ?? undefined
+      candidate = {
+        type: 'sleep',
+        occurred_at,
+        note,
+        data: end_at && end_at > occurred_at ? { kind: 'asleep', end_at } : { kind: 'asleep' },
+      }
     }
   } else {
     const dose = a.dose && a.dose > 0 ? a.dose : undefined

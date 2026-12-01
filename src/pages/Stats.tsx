@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BabyRecord } from '../../shared/types'
 import { api } from '../api'
 import { useApp } from '../context'
-import { DAY, startOfDay, summarize, type DaySummary } from '../utils'
+import { DAY, anchorTime, sleepMinutesByDay, startOfDay, summarize, type DaySummary } from '../utils'
 
 const RANGES = [7, 14, 30]
 
@@ -20,7 +20,8 @@ function BarChart({ data, metric }: { data: { day: number; s: DaySummary }[]; me
   const scale = metric.scale ?? 1
   const values = data.map((d) => d.s[metric.key] / scale)
   const max = Math.max(1, ...values)
-  const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
+  const active = values.filter((v) => v > 0)
+  const avg = active.length ? active.reduce((a, b) => a + b, 0) / active.length : 0
   const showEvery = data.length > 14 ? 5 : data.length > 7 ? 2 : 1
   return (
     <section className="card">
@@ -57,17 +58,22 @@ export default function Stats() {
   useEffect(() => {
     const to = startOfDay(Date.now()) + DAY
     api
-      .listRecords({ from: to - days * DAY, to })
+      .listRecords({ from: to - (days + 1) * DAY, to }) // 多拉前一天，用于跨天睡眠配对
       .then(setRecords)
       .catch((e) => toast(e.message))
   }, [version, days, toast])
 
   const data = useMemo(() => {
     const today = startOfDay(Date.now())
+    const sleepMap = sleepMinutesByDay(records)
     const buckets = new Map<number, BabyRecord[]>()
     for (let i = days - 1; i >= 0; i--) buckets.set(today - i * DAY, [])
-    for (const r of records) buckets.get(startOfDay(r.occurred_at))?.push(r)
-    return [...buckets.entries()].map(([day, list]) => ({ day, s: summarize(list) }))
+    for (const r of records) buckets.get(startOfDay(anchorTime(r)))?.push(r)
+    return [...buckets.entries()].map(([day, list]) => {
+      const s = summarize(list)
+      s.sleepMin = sleepMap.get(day) ?? 0
+      return { day, s }
+    })
   }, [records, days])
 
   return (

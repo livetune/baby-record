@@ -5,7 +5,7 @@ import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import AiInput from '../components/AiInput'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, describe, fmtAge, fmtAgo, fmtSleepHours, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, anchorTime, describe, fmtAge, fmtAgo, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize } from '../utils'
 
 export default function Home() {
   const { version, toast } = useApp()
@@ -22,8 +22,8 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    const from = startOfDay(Date.now())
-    Promise.all([api.listRecords({ from, to: from + DAY }), api.latest(), api.getSettings()])
+    const from = startOfDay(Date.now()) - DAY // 多拉前一天，用于跨天睡眠配对
+    Promise.all([api.listRecords({ from, to: from + 2 * DAY }), api.latest(), api.getSettings()])
       .then(([r, l, s]) => {
         setRecords(r)
         setLatest(l)
@@ -33,7 +33,10 @@ export default function Home() {
       .finally(() => setLoading(false))
   }, [version, toast])
 
-  const sum = summarize(records)
+  const today = startOfDay(Date.now())
+  const todayList = records.filter((r) => anchorTime(r) >= today)
+  const sum = summarize(todayList)
+  sum.sleepMin = sleepMinutesByDay(records).get(today) ?? 0
   const latestOf = (t: RecordType) => latest.find((r) => r.type === t)
   const name = settings.baby_name || '宝宝'
   const age = fmtAge(settings.baby_birthday || '')
@@ -90,8 +93,8 @@ export default function Home() {
         <div className="card-title">今日记录</div>
         {loading ? (
           <div className="empty">加载中…</div>
-        ) : records.length ? (
-          <RecordList records={records} onSelect={editor.edit} />
+        ) : todayList.length ? (
+          <RecordList records={todayList} onSelect={editor.edit} />
         ) : (
           <div className="empty">今天还没有记录，点上方按钮开始吧</div>
         )}

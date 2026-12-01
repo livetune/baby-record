@@ -21,7 +21,8 @@ export const medicineDataSchema = z.object({
 })
 
 export const sleepDataSchema = z.object({
-  end_at: z.number().int().positive(),
+  kind: z.enum(['asleep', 'awake']),
+  end_at: z.number().int().positive().optional(),
 })
 
 const base = {

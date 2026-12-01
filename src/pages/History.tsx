@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, fmtDateLabel, fmtSleepHours, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, anchorTime, fmtDateLabel, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize } from '../utils'
 
 const RANGE_DAYS = 7
 
@@ -20,21 +20,26 @@ export default function History() {
     setLoading(true)
     const to = startOfDay(Date.now()) + DAY
     api
-      .listRecords({ from: to - days * DAY, to, type })
+      .listRecords({ from: to - (days + 1) * DAY, to, type }) // 多拉前一天，用于跨天睡眠配对
       .then(setRecords)
       .catch((e) => toast(e.message))
       .finally(() => setLoading(false))
   }, [version, type, days, toast])
 
+  const sleepMap = useMemo(() => sleepMinutesByDay(records), [records])
+
   const groups = useMemo(() => {
+    const from = startOfDay(Date.now()) + DAY - days * DAY // 展示范围起点，多拉的一天仅用于配对
     const map = new Map<number, BabyRecord[]>()
     for (const r of records) {
-      const d = startOfDay(r.occurred_at)
+      const t = anchorTime(r)
+      if (t < from) continue
+      const d = startOfDay(t)
       if (!map.has(d)) map.set(d, [])
       map.get(d)!.push(r)
     }
     return [...map.entries()]
-  }, [records])
+  }, [records, days])
 
   return (
     <div>
@@ -57,6 +62,7 @@ export default function History() {
       ) : (
         groups.map(([day, list]) => {
           const s = summarize(list)
+          const sleepMin = sleepMap.get(day) ?? 0
           return (
             <section className="card" key={day}>
               <div className="card-title">
@@ -64,7 +70,7 @@ export default function History() {
                 <span className="card-sub">
                   🍼{s.feedMl}ml/{s.feedCount}次 · 💧{s.pee} · 💩{s.poop}
                   {s.medicine ? ` · 💊${s.medicine}` : ''}
-                  {s.sleepMin ? ` · 😴${fmtSleepHours(s.sleepMin)}h` : ''}
+                  {sleepMin ? ` · 😴${fmtSleepHours(sleepMin)}h` : ''}
                 </span>
               </div>
               <RecordList records={list} onSelect={editor.edit} />

@@ -120,6 +120,8 @@ export const describe = (r: RecordInput): string => {
     case 'medicine':
       return [r.data.name, r.data.dose ? `${r.data.dose}${r.data.unit || ''}` : ''].filter(Boolean).join(' ')
     case 'sleep': {
+      if (r.data.kind === 'awake') return `醒来 ${fmtTime(r.occurred_at)}`
+      if (!r.data.end_at) return `入睡 ${fmtTime(r.occurred_at)}`
       const min = Math.max(0, Math.round((r.data.end_at - r.occurred_at) / 60000))
       return `${fmtTime(r.occurred_at)} - ${fmtTime(r.data.end_at)}（${fmtDuration(min)}）`
     }
@@ -139,9 +141,44 @@ export const summarize = (records: BabyRecord[]): DaySummary => {
       else s.poop++
     } else if (r.type === 'medicine') {
       s.medicine++
-    } else {
-      s.sleepMin += Math.max(0, Math.round((r.data.end_at - r.occurred_at) / 60000))
     }
+    // sleep 不在此处累加，由 sleepMinutesByDay 统一配对统计
   }
   return s
+}
+
+/**
+ * 睡眠时长统计：把「只入睡」与「只醒来」配对成时段，
+ * 按醒来/结束时间归属到天。返回 Map<当天0点时间戳, 睡眠分钟数>。
+ */
+export const sleepMinutesByDay = (records: BabyRecord[]): Map<number, number> => {
+  const map = new Map<number, number>()
+  const sleeps = records.filter((r) => r.type === 'sleep').sort((a, b) => a.occurred_at - b.occurred_at)
+  const pending: number[] = [] // 待配对的入睡时间戳（最近的在后）
+  const add = (start: number, end: number) => {
+    const min = Math.max(0, Math.round((end - start) / 60000))
+    if (min <= 0) return
+    const day = startOfDay(end)
+    map.set(day, (map.get(day) ?? 0) + min)
+  }
+  for (const r of sleeps) {
+    if (r.data.kind === 'awake') {
+      const start = pending.pop()
+      if (start != null) add(start, r.occurred_at)
+    } else if (r.data.end_at) {
+      add(r.occurred_at, r.data.end_at)
+    } else {
+      pending.push(r.occurred_at)
+    }
+  }
+  return map
+}
+
+/** 记录的展示归属时间：睡眠按醒来/结束时间归属（与统计一致），其余按 occurred_at */
+export const anchorTime = (r: BabyRecord): number => {
+  if (r.type === 'sleep') {
+    if (r.data.kind === 'awake') return r.occurred_at
+    if (r.data.end_at) return r.data.end_at
+  }
+  return r.occurred_at
 }

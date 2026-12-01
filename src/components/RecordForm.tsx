@@ -51,9 +51,8 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
   const [dose, setDose] = useState(init?.dose !== undefined ? String(init.dose) : '')
   const [unit, setUnit] = useState((init?.unit as string) ?? 'ml')
   // sleep
-  const [endAt, setEndAt] = useState(
-    toLocalInput((init?.end_at as number) ?? (source?.occurred_at ?? Date.now()) + 60 * 60 * 1000),
-  )
+  const [sleepKind, setSleepKind] = useState<'asleep' | 'awake'>((init?.kind as 'asleep' | 'awake') ?? 'asleep')
+  const [endAt, setEndAt] = useState((init?.end_at as number) ? toLocalInput(init?.end_at as number) : '')
 
   useEffect(() => {
     if (type !== 'medicine') return
@@ -89,10 +88,15 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
       return { type, data, ...base }
     }
     if (type === 'sleep') {
-      const end_at = fromLocalInput(endAt)
-      if (!end_at || isNaN(end_at)) return '请选择结束时间'
-      if (end_at <= occurred_at) return '结束时间需晚于开始时间'
-      return { type, data: { end_at }, ...base }
+      if (sleepKind === 'awake') return { type, data: { kind: 'awake' }, ...base }
+      let end_at: number | undefined
+      if (endAt) {
+        const v = fromLocalInput(endAt)
+        if (!v || isNaN(v)) return '请选择正确的醒来时间'
+        if (v <= occurred_at) return '醒来时间需晚于入睡时间'
+        end_at = v
+      }
+      return { type, data: { kind: 'asleep', end_at }, ...base }
     }
     if (!medName.trim()) return '请填写药名'
     const d = dose ? Number(dose) : undefined
@@ -242,8 +246,22 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
         </>
       )}
 
+      {type === 'sleep' && (
+        <div className="field">
+          <label>状态</label>
+          <div className="chips">
+            <button type="button" className={`chip${sleepKind === 'asleep' ? ' active' : ''}`} onClick={() => setSleepKind('asleep')}>
+              入睡
+            </button>
+            <button type="button" className={`chip${sleepKind === 'awake' ? ' active' : ''}`} onClick={() => setSleepKind('awake')}>
+              醒来
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="field">
-        <label>{type === 'sleep' ? '开始时间' : '时间'}</label>
+        <label>{type === 'sleep' ? (sleepKind === 'asleep' ? '入睡时间' : '醒来时间') : '时间'}</label>
         <div className="row">
           <input className="input" type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} />
           <button type="button" className="btn-ghost" onClick={() => setTime(toLocalInput(Date.now()))}>
@@ -252,13 +270,16 @@ export default function RecordForm({ type, record, draft, onDraftChange, onDone 
         </div>
       </div>
 
-      {type === 'sleep' && (
+      {type === 'sleep' && sleepKind === 'asleep' && (
         <div className="field">
-          <label>结束时间</label>
+          <label>醒来时间（可选，留空表示还没醒）</label>
           <div className="row">
             <input className="input" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
             <button type="button" className="btn-ghost" onClick={() => setEndAt(toLocalInput(Date.now()))}>
               现在
+            </button>
+            <button type="button" className="btn-ghost" onClick={() => setEndAt('')}>
+              清空
             </button>
           </div>
         </div>
