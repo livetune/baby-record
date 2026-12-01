@@ -9,6 +9,7 @@
 | 前端 | React 18 + TypeScript + Vite + React Router（纯手写移动端样式，无 UI 库） |
 | 后端 | Cloudflare Pages Functions + Hono + Zod |
 | 数据库 | Cloudflare D1（SQLite） |
+| AI | Cloudflare Workers AI（默认 `@cf/openai/gpt-oss-120b`） |
 | 鉴权 | Cloudflare Access（Zero Trust 邮箱白名单） |
 | CI/CD | GitHub Actions → 执行 D1 迁移 + 部署 Pages |
 
@@ -21,7 +22,24 @@
 - **历史**：按天分组并显示当天汇总，可按类型筛选；点击记录可编辑或删除（删除支持撤销）
 - **统计**：近 7/14/30 天的每日奶量、喂奶次数、大小便次数柱状图
 - **设置**：宝宝昵称和生日（首页显示月龄）、常用药管理
+- **AI 记录**：首页输入一句话（如“9点多拉了黄绿色的，有点稀；刚喝了120”），AI 拆成多条记录卡片，可逐条修改或移除，确认后才保存
 - PWA：可“添加到主屏幕”；适配刘海屏安全区
+
+## AI 记录
+
+- 接口：`POST /api/ai/parse`，只做识别、不写库；前端确认后再调 `POST /api/records` 保存
+- 模型在 `wrangler.toml` 的 `AI_MODEL` 中配置，改完重新部署即可
+- 时间按北京时间理解，支持“刚刚 / 半小时前 / 9点多 / 下午3点”等说法
+- 信息不全（如“喝了奶”没说多少）时会追问，不会编造
+
+| 模型 | 套餐要求 | 说明 |
+|---|---|---|
+| `@cf/openai/gpt-oss-120b`（默认） | 免费套餐可用 | 已实测，单次 2–7 秒 |
+| `@cf/deepseek-ai/deepseek-v4.1-flash-1017` | 需 Workers 付费套餐（$5/月） | 免费套餐调用会报错 5035 |
+
+费用：Workers AI 每天免费 10,000 Neurons，每天 100 条记录以内基本用不完；免费套餐超额只会当天不可用，不会扣费。
+
+本地开发时 AI 调用的是线上 Workers AI（需要 `wrangler login`），会消耗免费额度。
 
 ## 目录结构
 
@@ -31,6 +49,7 @@
 │  ├─ components/          RecordForm、RecordList、Sheet、Chips
 │  ├─ api.ts  utils.ts  context.tsx  styles.css
 ├─ server/app.ts           Hono API
+├─ server/ai.ts            AI 解析（提示词、结果校验）
 ├─ functions/api/[[route]].ts  Pages Functions 入口
 ├─ shared/types.ts         前后端共享的 Zod 校验与类型
 ├─ migrations/             D1 迁移 SQL

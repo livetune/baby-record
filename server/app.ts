@@ -7,8 +7,9 @@ import {
   recordInputSchema,
   settingsSchema,
 } from '../shared/types'
+import { DEFAULT_AI_MODEL, parseWithAI } from './ai'
 
-type Env = { Bindings: { DB: D1Database } }
+type Env = { Bindings: { DB: D1Database; AI: Ai; AI_MODEL?: string; AI_REASONING_EFFORT?: string } }
 
 const app = new Hono<Env>().basePath('/api')
 
@@ -23,6 +24,7 @@ type RecordRow = {
   occurred_at: number
   data: string
   note: string | null
+  source_text: string | null
   created_by: string | null
   created_at: number
   updated_at: number
@@ -59,7 +61,7 @@ app.get(
     if (type) (where.push('type = ?'), args.push(type))
     args.push(limit)
     const { results } = await c.env.DB.prepare(
-      `SELECT id, type, occurred_at, data, note, created_by, created_at, updated_at
+      `SELECT id, type, occurred_at, data, note, source_text, created_by, created_at, updated_at
        FROM records WHERE ${where.join(' AND ')}
        ORDER BY occurred_at DESC LIMIT ?`,
     )
@@ -71,7 +73,7 @@ app.get(
 
 app.get('/records/latest', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.type, r.occurred_at, r.data, r.note, r.created_by, r.created_at, r.updated_at
+    `SELECT r.id, r.type, r.occurred_at, r.data, r.note, r.source_text, r.created_by, r.created_at, r.updated_at
      FROM records r
      JOIN (SELECT type, MAX(occurred_at) m FROM records WHERE deleted_at IS NULL GROUP BY type) t
        ON r.type = t.type AND r.occurred_at = t.m
@@ -85,12 +87,46 @@ app.post('/records', zValidator('json', recordInputSchema), async (c) => {
   const now = Date.now()
   const id = uid()
   await c.env.DB.prepare(
-    `INSERT INTO records (id, type, occurred_at, data, note, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO records (id, type, occurred_at, data, note, source_text, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, input.type, input.occurred_at, JSON.stringify(input.data), input.note || null, userOf(c.req.raw), now, now)
+    .bind(
+      id,
+      input.type,
+      input.occurred_at,
+      JSON.stringify(input.data),
+      input.note || null,
+      input.source_text || null,
+      userOf(c.req.raw),
+      now,
+      now,
+    )
     .run()
   return c.json({ id }, 201)
+})
+
+app.post('/records/batch', zValidator('json', z.object({ records: z.array(recordInputSchema).min(1).max(100) })), async (c) => {
+  const { records } = c.req.valid('json')
+  const now = Date.now()
+  const user = userOf(c.req.raw)
+  const stmts = records.map((input) =>
+    c.env.DB.prepare(
+      `INSERT INTO records (id, type, occurred_at, data, note, source_text, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      uid(),
+      input.type,
+      input.occurred_at,
+      JSON.stringify(input.data),
+      input.note || null,
+      input.source_text || null,
+      user,
+      now,
+      now,
+    ),
+  )
+  await c.env.DB.batch(stmts)
+  return c.json({ count: records.length }, 201)
 })
 
 app.put('/records/:id', zValidator('json', recordInputSchema), async (c) => {
@@ -153,6 +189,28 @@ app.delete('/medicines/:id', async (c) => {
   await c.env.DB.prepare(`DELETE FROM medicines WHERE id = ?`).bind(c.req.param('id')).run()
   return c.json({ ok: true })
 })
+
+/* ---------------- ai ---------------- */
+
+app.post(
+  '/ai/parse',
+  zValidator('json', z.object({ text: z.string().trim().min(1).max(300) })),
+  async (c) => {
+    if (!c.env.AI) return c.json({ error: '未配置 Workers AI 绑定' }, 500)
+    const { text } = c.req.valid('json')
+    const { results } = await c.env.DB.prepare(`SELECT name FROM medicines ORDER BY created_at ASC`).all<{
+      name: string
+    }>()
+    const out = await parseWithAI({
+      ai: c.env.AI,
+      model: c.env.AI_MODEL || DEFAULT_AI_MODEL,
+      reasoningEffort: c.env.AI_REASONING_EFFORT,
+      text,
+      medicines: results.map((r) => r.name),
+    })
+    return c.json(out)
+  },
+)
 
 /* ---------------- settings ---------------- */
 

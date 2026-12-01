@@ -20,16 +20,20 @@ const LAST_FEED_KEY = 'last_feed_ml'
 type Props = {
   type: RecordType
   record?: BabyRecord
+  /** 草稿模式：用于修改 AI 识别结果，不直接保存到服务器 */
+  draft?: RecordInput
+  onDraftChange?: (r: RecordInput) => void
   onDone: () => void
 }
 
-export default function RecordForm({ type, record, onDone }: Props) {
+export default function RecordForm({ type, record, draft, onDraftChange, onDone }: Props) {
   const { toast, refresh } = useApp()
   const editing = !!record
-  const init = record?.data as Record<string, unknown> | undefined
+  const source = record ?? draft
+  const init = source?.data as Record<string, unknown> | undefined
 
-  const [time, setTime] = useState(toLocalInput(record?.occurred_at ?? Date.now()))
-  const [note, setNote] = useState(record?.note ?? '')
+  const [time, setTime] = useState(toLocalInput(source?.occurred_at ?? Date.now()))
+  const [note, setNote] = useState(source?.note ?? '')
   const [saving, setSaving] = useState(false)
 
   // feed
@@ -89,6 +93,11 @@ export default function RecordForm({ type, record, onDone }: Props) {
   const submit = async () => {
     const input = build()
     if (typeof input === 'string') return toast(input)
+    if (onDraftChange) {
+      onDraftChange(input)
+      onDone()
+      return
+    }
     setSaving(true)
     try {
       if (editing) await api.updateRecord(record!.id, input)
@@ -251,7 +260,7 @@ export default function RecordForm({ type, record, onDone }: Props) {
           </button>
         )}
         <button type="button" className="btn btn-primary" disabled={saving} onClick={submit}>
-          {saving ? '保存中…' : editing ? '保存修改' : '保存'}
+          {saving ? '保存中…' : onDraftChange ? '确定' : editing ? '保存修改' : '保存'}
         </button>
       </div>
     </div>

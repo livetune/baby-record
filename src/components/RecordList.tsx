@@ -22,6 +22,7 @@ export default function RecordList({ records, onSelect }: Props) {
                 <span>{describe(r)}</span>
               </div>
               {r.note && <div className="timeline-note">{r.note}</div>}
+              {r.source_text && <div className="timeline-source">原文：{r.source_text}</div>}
             </div>
           </li>
         )

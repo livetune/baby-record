@@ -1,4 +1,4 @@
-import type { BabyRecord, DiaperData, RecordType } from '../shared/types'
+import type { BabyRecord, DiaperData, RecordInput, RecordType } from '../shared/types'
 
 export const DAY = 24 * 60 * 60 * 1000
 
@@ -86,7 +86,7 @@ export const DIAPER_COLOR_HEX: Partial<Record<keyof typeof DIAPER_COLOR, string>
 export const DIAPER_TEXTURE = { watery: '稀水', paste: '糊状', formed: '成形', hard: '干硬' } as const
 export const DIAPER_SIZE = { small: '少', medium: '中', large: '多' } as const
 
-export const describe = (r: BabyRecord): string => {
+export const describe = (r: RecordInput): string => {
   switch (r.type) {
     case 'feed':
       return `${r.data.amount_ml} ml`

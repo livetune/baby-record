@@ -3,6 +3,7 @@ import type { BabyRecord, RecordType } from '../../shared/types'
 import { api } from '../api'
 import { useApp } from '../context'
 import RecordList from '../components/RecordList'
+import AiInput from '../components/AiInput'
 import { useRecordEditor } from '../components/useRecordEditor'
 import { DAY, RECORD_ORDER, TYPE_META, describe, fmtAge, fmtAgo, startOfDay, summarize } from '../utils'
 
@@ -78,6 +79,8 @@ export default function Home() {
           )
         })}
       </section>
+
+      <AiInput />
 
       <section className="card">
         <div className="card-title">今日记录</div>

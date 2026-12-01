@@ -38,6 +38,8 @@ export const api = {
   },
   latest: () => request<BabyRecord[]>('/records/latest'),
   createRecord: (r: RecordInput) => request<{ id: string }>('/records', { method: 'POST', body: json(r) }),
+  createRecordsBatch: (records: RecordInput[]) =>
+    request<{ count: number }>('/records/batch', { method: 'POST', body: json({ records }) }),
   updateRecord: (id: string, r: RecordInput) =>
     request<{ ok: true }>(`/records/${id}`, { method: 'PUT', body: json(r) }),
   deleteRecord: (id: string) => request<{ ok: true }>(`/records/${id}`, { method: 'DELETE' }),
@@ -51,4 +53,10 @@ export const api = {
 
   getSettings: () => request<Record<string, string>>('/settings'),
   saveSettings: (s: Record<string, string>) => request<{ ok: true }>('/settings', { method: 'PUT', body: json(s) }),
+
+  aiParse: (text: string) =>
+    request<{ records: RecordInput[]; question: string | null }>('/ai/parse', {
+      method: 'POST',
+      body: json({ text }),
+    }),
 }

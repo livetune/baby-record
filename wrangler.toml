@@ -8,3 +8,15 @@ database_name = "baby-record"
 # 执行 `npx wrangler d1 create baby-record` 后，把返回的 database_id 填到这里
 database_id = "293a05ea-f681-4395-8bdc-5200aeee96ef"
 migrations_dir = "migrations"
+
+# Workers AI：用于「AI 记录」对话解析
+[ai]
+binding = "AI"
+
+[vars]
+# 换模型只需修改这里。
+# - @cf/openai/gpt-oss-120b：Workers 免费套餐可用（当前默认，已实测）
+# - @cf/deepseek-ai/deepseek-v4.1-flash-1017：需要 Workers 付费套餐（$5/月）才能调用
+AI_MODEL = "@cf/openai/gpt-oss-120b"
+# 推理强度：留空时自动选择（gpt-oss 用 low，其他模型用 none）
+AI_REASONING_EFFORT = ""

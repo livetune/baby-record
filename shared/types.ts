@@ -23,6 +23,7 @@ export const medicineDataSchema = z.object({
 const base = {
   occurred_at: z.number().int().positive(),
   note: z.string().max(500).optional().nullable(),
+  source_text: z.string().max(1000).optional().nullable(),
 }
 
 export const recordInputSchema = z.discriminatedUnion('type', [
