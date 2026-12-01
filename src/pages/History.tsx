@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, anchorTime, fmtDateLabel, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, anchorTime, fmtDateLabel, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize, toCopyLine } from '../utils'
 
 const RANGE_DAYS = 7
 
@@ -41,6 +41,32 @@ export default function History() {
     return [...map.entries()]
   }, [records, days])
 
+  const copyDay = async (list: BabyRecord[]) => {
+    const lines = list
+      .slice()
+      .sort((a, b) => a.occurred_at - b.occurred_at)
+      .map(toCopyLine)
+    if (!lines.length) return
+    const text = lines.join('\n')
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      toast(`已复制 ${lines.length} 条记录`)
+    } catch {
+      toast('复制失败，请重试')
+    }
+  }
+
   return (
     <div>
       <div className="page-title">历史记录</div>
@@ -67,11 +93,14 @@ export default function History() {
             <section className="card" key={day}>
               <div className="card-title">
                 <span>{fmtDateLabel(day)}</span>
-                <span className="card-sub">
-                  🍼{s.feedMl}ml/{s.feedCount}次 · 💧{s.pee} · 💩{s.poop}
-                  {s.medicine ? ` · 💊${s.medicine}` : ''}
-                  {sleepMin ? ` · 😴${fmtSleepHours(sleepMin)}h` : ''}
-                </span>
+                <div className="card-title-right">
+                  <span className="card-sub">
+                    🍼{s.feedMl}ml/{s.feedCount}次 · 💧{s.pee} · 💩{s.poop}
+                    {s.medicine ? ` · 💊${s.medicine}` : ''}
+                    {sleepMin ? ` · 😴${fmtSleepHours(sleepMin)}h` : ''}
+                  </span>
+                  <button className="btn-link" onClick={() => copyDay(list)}>复制</button>
+                </div>
               </div>
               <RecordList records={list} onSelect={editor.edit} />
             </section>

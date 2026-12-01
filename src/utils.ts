@@ -128,6 +128,37 @@ export const describe = (r: RecordInput): string => {
   }
 }
 
+/** 复制单条记录为一行文本：时间 事件 备注 */
+export const toCopyLine = (r: BabyRecord): string => {
+  const time = fmtTime(r.occurred_at)
+  const label = TYPE_META[r.type].label
+  const note = r.note ? ` ${r.note.replace(/\s+/g, ' ').trim()}` : ''
+  switch (r.type) {
+    case 'feed':
+      return `${time} ${label} ${r.data.amount_ml}ml${note}`
+    case 'diaper': {
+      const d = r.data as DiaperData
+      const parts: string[] = [DIAPER_KIND[d.kind]]
+      if (d.kind !== 'pee') {
+        if (d.color) parts.push(DIAPER_COLOR[d.color])
+        if (d.texture) parts.push(DIAPER_TEXTURE[d.texture])
+        if (d.size) parts.push(`量${DIAPER_SIZE[d.size]}`)
+      }
+      return `${time} ${label} ${parts.join(' ')}${note}`
+    }
+    case 'medicine': {
+      const dose = r.data.dose ? `${r.data.dose}${r.data.unit || ''}` : ''
+      return `${time} ${label} ${[r.data.name, dose].filter(Boolean).join(' ')}${note}`
+    }
+    case 'sleep': {
+      if (r.data.kind === 'awake') return `${time} ${label} 醒来${note}`
+      if (!r.data.end_at) return `${time} ${label} 入睡${note}`
+      const min = Math.max(0, Math.round((r.data.end_at - r.occurred_at) / 60000))
+      return `${time} ${label} 至${fmtTime(r.data.end_at)}（${fmtDuration(min)}）${note}`
+    }
+  }
+}
+
 export type DaySummary = { feedMl: number; feedCount: number; pee: number; poop: number; medicine: number; sleepMin: number }
 
 export const summarize = (records: BabyRecord[]): DaySummary => {

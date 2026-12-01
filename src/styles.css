@@ -205,6 +205,20 @@ textarea {
   font-weight: 400;
   color: var(--sub);
 }
+.card-title-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.card-title-right .card-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-title-right .btn-link {
+  flex-shrink: 0;
+}
 .empty {
   text-align: center;
   color: var(--sub);
