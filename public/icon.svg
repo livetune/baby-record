@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#ff8fab"/><text x="256" y="330" font-size="260" text-anchor="middle">🍼</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#ff8fab"/>
+  <!-- 奶嘴 -->
+  <path d="M220 214 C220 158 242 138 256 116 C270 138 292 158 292 214 Z" fill="#fff8fa"/>
+  <!-- 瓶盖环 -->
+  <rect x="206" y="214" width="100" height="44" rx="14" fill="#ffffff"/>
+  <!-- 瓶肩 -->
+  <path d="M206 258 L306 258 L336 300 L176 300 Z" fill="#ffffff"/>
+  <!-- 瓶身 -->
+  <rect x="176" y="300" width="160" height="150" rx="34" fill="#ffffff"/>
+  <!-- 奶液 -->
+  <path d="M176 378 L336 378 L336 416 Q336 450 256 450 Q176 450 176 416 Z" fill="#ffd9e5"/>
+  <!-- 刻度 -->
+  <line x1="198" y1="340" x2="314" y2="340" stroke="#f2c8d6" stroke-width="8" stroke-linecap="round"/>
+</svg>
