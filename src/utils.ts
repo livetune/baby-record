@@ -213,3 +213,21 @@ export const anchorTime = (r: BabyRecord): number => {
   }
   return r.occurred_at
 }
+
+/** 睡眠「醒来」记录（表示上一段睡眠在此刻结束） */
+const isAwakeRecord = (r: BabyRecord): boolean => r.type === 'sleep' && r.data.kind === 'awake'
+
+/** 同时间戳时：醒来优先排在前面，其余保持原顺序 */
+const sameTimeOrder = (a: BabyRecord, b: BabyRecord): number => {
+  const pa = isAwakeRecord(a) ? 0 : 1
+  const pb = isAwakeRecord(b) ? 0 : 1
+  return pa - pb
+}
+
+/** 按时间升序（旧 → 新），同时间戳醒来在前 */
+export const sortRecordsAsc = (list: BabyRecord[]): BabyRecord[] =>
+  list.slice().sort((a, b) => a.occurred_at - b.occurred_at || sameTimeOrder(a, b))
+
+/** 按时间降序（新 → 旧），同时间戳醒来在前 */
+export const sortRecordsDesc = (list: BabyRecord[]): BabyRecord[] =>
+  list.slice().sort((a, b) => b.occurred_at - a.occurred_at || sameTimeOrder(a, b))

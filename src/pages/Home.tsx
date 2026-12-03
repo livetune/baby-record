@@ -5,7 +5,7 @@ import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import AiInput from '../components/AiInput'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, anchorTime, describe, fmtAge, fmtAgo, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, anchorTime, describe, fmtAge, fmtAgo, fmtSleepHours, sleepMinutesByDay, sortRecordsDesc, startOfDay, summarize } from '../utils'
 
 export default function Home() {
   const { version, toast } = useApp()
@@ -34,7 +34,7 @@ export default function Home() {
   }, [version, toast])
 
   const today = startOfDay(Date.now())
-  const todayList = records.filter((r) => anchorTime(r) >= today)
+  const todayList = sortRecordsDesc(records.filter((r) => anchorTime(r) >= today))
   const sum = summarize(todayList)
   sum.sleepMin = sleepMinutesByDay(records).get(today) ?? 0
   const latestOf = (t: RecordType) => latest.find((r) => r.type === t)

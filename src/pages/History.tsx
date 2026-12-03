@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useApp } from '../context'
 import RecordList from '../components/RecordList'
 import { useRecordEditor } from '../components/useRecordEditor'
-import { DAY, RECORD_ORDER, TYPE_META, anchorTime, fmtDateLabel, fmtSleepHours, sleepMinutesByDay, startOfDay, summarize, toCopyLine } from '../utils'
+import { DAY, RECORD_ORDER, TYPE_META, anchorTime, fmtDateLabel, fmtSleepHours, sleepMinutesByDay, sortRecordsAsc, sortRecordsDesc, startOfDay, summarize, toCopyLine } from '../utils'
 
 const RANGE_DAYS = 7
 
@@ -42,10 +42,7 @@ export default function History() {
   }, [records, days])
 
   const copyDay = async (list: BabyRecord[]) => {
-    const lines = list
-      .slice()
-      .sort((a, b) => a.occurred_at - b.occurred_at)
-      .map(toCopyLine)
+    const lines = sortRecordsAsc(list).map(toCopyLine)
     if (!lines.length) return
     const text = lines.join('\n')
     try {
@@ -102,7 +99,7 @@ export default function History() {
                   <button className="btn-link" onClick={() => copyDay(list)}>复制</button>
                 </div>
               </div>
-              <RecordList records={list} onSelect={editor.edit} />
+              <RecordList records={sortRecordsDesc(list)} onSelect={editor.edit} />
             </section>
           )
         })
