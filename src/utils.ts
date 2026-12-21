@@ -186,11 +186,17 @@ export const sleepMinutesByDay = (records: BabyRecord[]): Map<number, number> =>
   const map = new Map<number, number>()
   const sleeps = records.filter((r) => r.type === 'sleep').sort((a, b) => a.occurred_at - b.occurred_at)
   const pending: number[] = [] // 待配对的入睡时间戳（最近的在后）
+  // 按自然日（午夜 0 点）拆分睡眠时段：跨天时 23-24 归前一天、0-6 归当天
   const add = (start: number, end: number) => {
-    const min = Math.max(0, Math.round((end - start) / 60000))
-    if (min <= 0) return
-    const day = startOfDay(end)
-    map.set(day, (map.get(day) ?? 0) + min)
+    let cursor = start
+    while (cursor < end) {
+      const day = startOfDay(cursor)
+      const nextMidnight = day + DAY
+      const segEnd = Math.min(end, nextMidnight)
+      const min = Math.max(0, Math.round((segEnd - cursor) / 60000))
+      if (min > 0) map.set(day, (map.get(day) ?? 0) + min)
+      cursor = segEnd
+    }
   }
   for (const r of sleeps) {
     if (r.data.kind === 'awake') {
@@ -214,20 +220,10 @@ export const anchorTime = (r: BabyRecord): number => {
   return r.occurred_at
 }
 
-/** 睡眠「醒来」记录（表示上一段睡眠在此刻结束） */
-const isAwakeRecord = (r: BabyRecord): boolean => r.type === 'sleep' && r.data.kind === 'awake'
-
-/** 同时间戳时：醒来优先排在前面，其余保持原顺序 */
-const sameTimeOrder = (a: BabyRecord, b: BabyRecord): number => {
-  const pa = isAwakeRecord(a) ? 0 : 1
-  const pb = isAwakeRecord(b) ? 0 : 1
-  return pa - pb
-}
-
-/** 按时间升序（旧 → 新），同时间戳醒来在前 */
+/** 按时间升序（旧 → 新） */
 export const sortRecordsAsc = (list: BabyRecord[]): BabyRecord[] =>
-  list.slice().sort((a, b) => a.occurred_at - b.occurred_at || sameTimeOrder(a, b))
+  list.slice().sort((a, b) => a.occurred_at - b.occurred_at)
 
-/** 按时间降序（新 → 旧），同时间戳醒来在前 */
+/** 按时间降序（新 → 旧） */
 export const sortRecordsDesc = (list: BabyRecord[]): BabyRecord[] =>
-  list.slice().sort((a, b) => b.occurred_at - a.occurred_at || sameTimeOrder(a, b))
+  list.slice().sort((a, b) => b.occurred_at - a.occurred_at)
