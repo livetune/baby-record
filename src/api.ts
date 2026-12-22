@@ -38,8 +38,8 @@ export const api = {
   },
   latest: () => request<BabyRecord[]>('/records/latest'),
   createRecord: (r: RecordInput) => request<{ id: string }>('/records', { method: 'POST', body: json(r) }),
-  createRecordsBatch: (records: RecordInput[]) =>
-    request<{ count: number }>('/records/batch', { method: 'POST', body: json({ records }) }),
+  createRecordsBatch: (records: RecordInput[], batchId?: string) =>
+    request<{ count: number; duplicate?: boolean }>('/records/batch', { method: 'POST', body: json({ records, batch_id: batchId }) }),
   updateRecord: (id: string, r: RecordInput) =>
     request<{ ok: true }>(`/records/${id}`, { method: 'PUT', body: json(r) }),
   deleteRecord: (id: string) => request<{ ok: true }>(`/records/${id}`, { method: 'DELETE' }),

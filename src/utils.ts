@@ -227,3 +227,61 @@ export const sortRecordsAsc = (list: BabyRecord[]): BabyRecord[] =>
 /** 按时间降序（新 → 旧） */
 export const sortRecordsDesc = (list: BabyRecord[]): BabyRecord[] =>
   list.slice().sort((a, b) => b.occurred_at - a.occurred_at)
+
+/** 平均喂奶间隔（分钟）：统计 [from, to) 内相邻两次喂奶的时间差平均值，不足两次返回 null */
+export const avgFeedInterval = (records: BabyRecord[], from: number, to: number): number | null => {
+  const feeds = records
+    .filter((r) => r.type === 'feed' && r.occurred_at >= from && r.occurred_at < to)
+    .sort((a, b) => a.occurred_at - b.occurred_at)
+  if (feeds.length < 2) return null
+  let total = 0
+  for (let i = 1; i < feeds.length; i++) total += feeds[i].occurred_at - feeds[i - 1].occurred_at
+  return Math.round(total / (feeds.length - 1) / 60000)
+}
+
+/** 睡眠昼夜分布：6:00-18:00 记日间，18:00-次日 6:00 记夜间，返回分钟数 */
+export const sleepDayNightSplit = (records: BabyRecord[]): { day: number; night: number } => {
+  let day = 0
+  let night = 0
+  const sleeps = records.filter((r) => r.type === 'sleep').sort((a, b) => a.occurred_at - b.occurred_at)
+  const pending: number[] = []
+  const add = (start: number, end: number) => {
+    let cursor = start
+    while (cursor < end) {
+      const hour = new Date(cursor).getHours()
+      const next = new Date(cursor)
+      next.setMinutes(0, 0, 0)
+      next.setHours(next.getHours() + 1)
+      const segEnd = Math.min(end, next.getTime())
+      const min = Math.max(0, Math.round((segEnd - cursor) / 60000))
+      if (hour >= 6 && hour < 18) day += min
+      else night += min
+      cursor = segEnd
+    }
+  }
+  for (const r of sleeps) {
+    if (r.data.kind === 'awake') {
+      const start = pending.pop()
+      if (start != null) add(start, r.occurred_at)
+    } else if (r.data.end_at) {
+      add(r.occurred_at, r.data.end_at)
+    } else {
+      pending.push(r.occurred_at)
+    }
+  }
+  return { day, night }
+}
+
+/** 大便颜色与性状分布（仅 poop），返回各枚举值出现次数 */
+export const diaperDistribution = (records: BabyRecord[]): { colors: Record<string, number>; textures: Record<string, number> } => {
+  const colors: Record<string, number> = {}
+  const textures: Record<string, number> = {}
+  for (const r of records) {
+    if (r.type !== 'diaper') continue
+    const d = r.data as DiaperData
+    if (d.kind !== 'poop') continue
+    if (d.color) colors[d.color] = (colors[d.color] ?? 0) + 1
+    if (d.texture) textures[d.texture] = (textures[d.texture] ?? 0) + 1
+  }
+  return { colors, textures }
+}

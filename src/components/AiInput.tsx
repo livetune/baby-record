@@ -22,6 +22,7 @@ export default function AiInput() {
   const [question, setQuestion] = useState<string | null>(null)
   const [editing, setEditing] = useState<Draft | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const batchIdRef = useRef<string>()
 
   const parse = async (input = text) => {
     const t = input.trim()
@@ -67,7 +68,10 @@ export default function AiInput() {
         const { key, ...input } = d
         return input as RecordInput
       })
-      await api.createRecordsBatch(inputs)
+      // 复用同一个幂等键：失败重试不会重复入库，成功后清空
+      if (!batchIdRef.current) batchIdRef.current = crypto.randomUUID()
+      await api.createRecordsBatch(inputs, batchIdRef.current)
+      batchIdRef.current = undefined
       const count = drafts.length
       setDrafts([])
       setQuestion(null)

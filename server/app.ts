@@ -105,29 +105,44 @@ app.post('/records', zValidator('json', recordInputSchema), async (c) => {
   return c.json({ id }, 201)
 })
 
-app.post('/records/batch', zValidator('json', z.object({ records: z.array(recordInputSchema).min(1).max(100) })), async (c) => {
-  const { records } = c.req.valid('json')
-  const now = Date.now()
-  const user = userOf(c.req.raw)
-  const stmts = records.map((input) =>
-    c.env.DB.prepare(
-      `INSERT INTO records (id, type, occurred_at, data, note, source_text, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      uid(),
-      input.type,
-      input.occurred_at,
-      JSON.stringify(input.data),
-      input.note || null,
-      input.source_text || null,
-      user,
-      now,
-      now,
-    ),
-  )
-  await c.env.DB.batch(stmts)
-  return c.json({ count: records.length }, 201)
-})
+app.post(
+  '/records/batch',
+  zValidator(
+    'json',
+    z.object({ records: z.array(recordInputSchema).min(1).max(100), batch_id: z.string().max(64).optional() }),
+  ),
+  async (c) => {
+    const { records, batch_id } = c.req.valid('json')
+    const now = Date.now()
+    const user = userOf(c.req.raw)
+    // 幂等：同一 batch_id 只落库一次（记录与标记在同一批事务内，原子生效）
+    if (batch_id) {
+      const dup = await c.env.DB.prepare(`SELECT batch_id FROM record_batches WHERE batch_id = ?`).bind(batch_id).first()
+      if (dup) return c.json({ count: 0, duplicate: true })
+    }
+    const stmts = records.map((input) =>
+      c.env.DB.prepare(
+        `INSERT INTO records (id, type, occurred_at, data, note, source_text, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        uid(),
+        input.type,
+        input.occurred_at,
+        JSON.stringify(input.data),
+        input.note || null,
+        input.source_text || null,
+        user,
+        now,
+        now,
+      ),
+    )
+    if (batch_id) {
+      stmts.push(c.env.DB.prepare(`INSERT INTO record_batches (batch_id, created_at) VALUES (?, ?)`).bind(batch_id, now))
+    }
+    await c.env.DB.batch(stmts)
+    return c.json({ count: records.length }, 201)
+  },
+)
 
 app.put('/records/:id', zValidator('json', recordInputSchema), async (c) => {
   const input = c.req.valid('json')
